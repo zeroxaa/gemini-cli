@@ -14,6 +14,7 @@ import {
   promptIdContext,
   OutputFormat,
   JsonFormatter,
+  JsonlFormatter,
   uiTelemetryService,
 } from '@google/gemini-cli-core';
 import type { Content, Part } from '@google/genai';
@@ -37,6 +38,9 @@ export async function runNonInteractive(
       stderr: true,
       debugMode: config.getDebugMode(),
     });
+
+    const isJsonl = config.getOutputFormat() === OutputFormat.JSONL;
+    const jsonlFormatter = isJsonl ? new JsonlFormatter() : null;
 
     try {
       consolePatcher.patch();
@@ -99,10 +103,17 @@ export async function runNonInteractive(
           if (event.type === GeminiEventType.Content) {
             if (config.getOutputFormat() === OutputFormat.JSON) {
               responseText += event.value;
+            } else if (jsonlFormatter) {
+              process.stdout.write(jsonlFormatter.formatContent(event.value));
             } else {
               process.stdout.write(event.value);
             }
           } else if (event.type === GeminiEventType.ToolCallRequest) {
+            if (jsonlFormatter) {
+              process.stdout.write(
+                jsonlFormatter.formatToolCallRequest(event.value.name, event.value.args)
+              );
+            }
             toolCallRequests.push(event.value);
           }
         }
@@ -110,11 +121,28 @@ export async function runNonInteractive(
         if (toolCallRequests.length > 0) {
           const toolResponseParts: Part[] = [];
           for (const requestInfo of toolCallRequests) {
+            if (jsonlFormatter) {
+              process.stdout.write(
+                jsonlFormatter.formatToolCallExecuting(requestInfo.name)
+              );
+            }
+
             const toolResponse = await executeToolCall(
               config,
               requestInfo,
               abortController.signal,
             );
+
+            if (jsonlFormatter) {
+              process.stdout.write(
+                jsonlFormatter.formatToolCallResponse(
+                  requestInfo.name,
+                  !toolResponse.error,
+                  toolResponse.resultDisplay,
+                  toolResponse.error,
+                )
+              );
+            }
 
             if (toolResponse.error) {
               handleToolError(
@@ -138,6 +166,8 @@ export async function runNonInteractive(
             const formatter = new JsonFormatter();
             const stats = uiTelemetryService.getMetrics();
             process.stdout.write(formatter.format(responseText, stats));
+          } else if (jsonlFormatter) {
+            process.stdout.write(jsonlFormatter.formatFinished('completed'));
           } else {
             process.stdout.write('\n'); // Ensure a final newline
           }
@@ -145,6 +175,9 @@ export async function runNonInteractive(
         }
       }
     } catch (error) {
+      if (jsonlFormatter && error instanceof Error) {
+        process.stdout.write(jsonlFormatter.formatError(error));
+      }
       handleError(error, config);
     } finally {
       consolePatcher.cleanup();
