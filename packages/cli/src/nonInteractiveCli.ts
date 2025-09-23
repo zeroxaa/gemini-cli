@@ -133,11 +133,22 @@ export async function runNonInteractive(
             );
 
             if (jsonlFormatter) {
+              // Extract the actual result from responseParts
+              let actualResult: string | undefined;
+              if (toolResponse.responseParts && toolResponse.responseParts.length > 0) {
+                const firstPart = toolResponse.responseParts[0];
+                if ('functionResponse' in firstPart && firstPart.functionResponse) {
+                  actualResult = JSON.stringify(firstPart.functionResponse.response);
+                } else if ('text' in firstPart) {
+                  actualResult = firstPart.text;
+                }
+              }
+
               process.stdout.write(
                 jsonlFormatter.formatToolCallResponse(
                   requestInfo.name,
                   !toolResponse.error,
-                  toolResponse.resultDisplay,
+                  actualResult || toolResponse.resultDisplay,
                   toolResponse.error,
                 )
               );
