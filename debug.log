@@ -1,0 +1,6 @@
+{"timestamp":"2025-09-23T16:04:58.632Z","type":"tool_call","data":{"name":"read_file","args":{"absolute_path":"/Users/homo/src/gemini-cli/test_jsonl.txt"},"status":"pending"}}
+{"timestamp":"2025-09-23T16:04:58.633Z","type":"tool_call","data":{"name":"read_file","status":"executing"}}
+{"timestamp":"2025-09-23T16:04:58.653Z","type":"tool_response","data":{"name":"read_file","status":"success"}}
+{"timestamp":"2025-09-23T16:05:00.778Z","type":"content","data":{"text":"This"}}
+{"timestamp":"2025-09-23T16:05:00.891Z","type":"content","data":{"text":" is test content for JSONL output testing\n"}}
+{"timestamp":"2025-09-23T16:05:00.893Z","type":"finished","data":{"reason":"completed"}}

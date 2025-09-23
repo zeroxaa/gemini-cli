@@ -1,0 +1,13 @@
+Loaded cached credentials.
+{"timestamp":"2025-09-23T16:08:33.911Z","type":"tool_call","data":{"name":"read_file","args":{"absolute_path":"/Users/homo/src/gemini-cli/test_jsonl.txt"},"status":"pending"}}
+{"timestamp":"2025-09-23T16:08:33.913Z","type":"tool_call","data":{"name":"read_file","status":"executing"}}
+
+[JSONL DEBUG] toolResponse: {"hasResponseParts":true,"responsePartsLength":1,"resultDisplay":""}
+[JSONL DEBUG] firstPart keys: functionResponse
+[JSONL DEBUG] firstPart: {"functionResponse":{"id":"read_file-1758643713911-d48dcddc63b2b","name":"read_file","response":{"output":"This is test content for JSONL output testing\n"}}}
+[JSONL DEBUG] final result: This is test content for JSONL output testing
+
+{"timestamp":"2025-09-23T16:08:33.943Z","type":"tool_response","data":{"name":"read_file","status":"success","result":"This is test content for JSONL output testing\n"}}
+{"timestamp":"2025-09-23T16:08:35.632Z","type":"content","data":{"text":"This"}}
+{"timestamp":"2025-09-23T16:08:35.633Z","type":"content","data":{"text":" is test content for JSONL output testing\n"}}
+{"timestamp":"2025-09-23T16:08:35.635Z","type":"finished","data":{"reason":"completed"}}

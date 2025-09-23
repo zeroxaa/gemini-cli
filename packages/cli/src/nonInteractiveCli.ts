@@ -135,20 +135,34 @@ export async function runNonInteractive(
             if (jsonlFormatter) {
               // Extract the actual result from responseParts
               let actualResult: string | undefined;
+
+              // Only check if we have responseParts
               if (toolResponse.responseParts && toolResponse.responseParts.length > 0) {
                 const firstPart = toolResponse.responseParts[0];
+
                 if ('functionResponse' in firstPart && firstPart.functionResponse) {
-                  actualResult = JSON.stringify(firstPart.functionResponse.response);
+                  // Get the actual output field from the response
+                  const response = firstPart.functionResponse.response;
+                  if (response && typeof response === 'object' && 'output' in response) {
+                    actualResult = typeof response['output'] === 'string'
+                      ? response['output']
+                      : JSON.stringify(response['output']);
+                  } else {
+                    actualResult = JSON.stringify(response);
+                  }
                 } else if ('text' in firstPart) {
                   actualResult = firstPart.text;
                 }
               }
 
+              // Use actualResult if we have it, otherwise fall back to resultDisplay
+              const result = actualResult !== undefined ? actualResult : toolResponse.resultDisplay;
+
               process.stdout.write(
                 jsonlFormatter.formatToolCallResponse(
                   requestInfo.name,
                   !toolResponse.error,
-                  actualResult || toolResponse.resultDisplay,
+                  result,
                   toolResponse.error,
                 )
               );
