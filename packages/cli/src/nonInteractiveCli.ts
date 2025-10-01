@@ -14,6 +14,7 @@ import {
   promptIdContext,
   OutputFormat,
   JsonFormatter,
+  JsonlFormatter,
   uiTelemetryService,
 } from '@google/gemini-cli-core';
 import type { Content, Part } from '@google/genai';
@@ -37,6 +38,9 @@ export async function runNonInteractive(
       stderr: true,
       debugMode: config.getDebugMode(),
     });
+
+    const isJsonl = config.getOutputFormat() === OutputFormat.JSONL;
+    const jsonlFormatter = isJsonl ? new JsonlFormatter() : null;
 
     try {
       consolePatcher.patch();
@@ -83,14 +87,13 @@ export async function runNonInteractive(
           handleMaxTurnsExceededError(config);
         }
         const toolCallRequests: ToolCallRequestInfo[] = [];
+        let responseText = '';
 
         const responseStream = geminiClient.sendMessageStream(
           currentMessages[0]?.parts || [],
           abortController.signal,
           prompt_id,
         );
-
-        let responseText = '';
         for await (const event of responseStream) {
           if (abortController.signal.aborted) {
             handleCancellationError(config);
@@ -99,10 +102,17 @@ export async function runNonInteractive(
           if (event.type === GeminiEventType.Content) {
             if (config.getOutputFormat() === OutputFormat.JSON) {
               responseText += event.value;
+            } else if (jsonlFormatter) {
+              process.stdout.write(jsonlFormatter.formatContent(event.value));
             } else {
               process.stdout.write(event.value);
             }
           } else if (event.type === GeminiEventType.ToolCallRequest) {
+            if (jsonlFormatter) {
+              process.stdout.write(
+                jsonlFormatter.formatToolCallRequest(event.value.name, event.value.args)
+              );
+            }
             toolCallRequests.push(event.value);
           }
         }
@@ -110,11 +120,68 @@ export async function runNonInteractive(
         if (toolCallRequests.length > 0) {
           const toolResponseParts: Part[] = [];
           for (const requestInfo of toolCallRequests) {
+            if (jsonlFormatter) {
+              process.stdout.write(
+                jsonlFormatter.formatToolCallExecuting(requestInfo.name)
+              );
+            }
+
             const toolResponse = await executeToolCall(
               config,
               requestInfo,
               abortController.signal,
             );
+
+            if (jsonlFormatter) {
+              // Extract the actual result from responseParts
+              let actualResult: string | undefined;
+
+              // Extract content from all parts in responseParts
+              if (toolResponse.responseParts && toolResponse.responseParts.length > 0) {
+                const textParts: string[] = [];
+
+                for (const part of toolResponse.responseParts) {
+                  if ('functionResponse' in part && part.functionResponse) {
+                    // Skip the functionResponse part - it usually just contains status message
+                    // The actual content is in subsequent text parts
+                    continue;
+                  } else if ('text' in part && part.text) {
+                    textParts.push(part.text);
+                  } else if (typeof part === 'string') {
+                    textParts.push(part);
+                  }
+                }
+
+                // If we found text parts, join them
+                if (textParts.length > 0) {
+                  actualResult = textParts.join('');
+                } else {
+                  // Fall back to extracting from functionResponse if no text parts found
+                  const firstPart = toolResponse.responseParts[0];
+                  if ('functionResponse' in firstPart && firstPart.functionResponse) {
+                    const response = firstPart.functionResponse.response;
+                    if (response && typeof response === 'object' && 'output' in response) {
+                      const output = response['output'];
+                      actualResult = typeof output === 'string' ? output : JSON.stringify(output);
+                    } else {
+                      actualResult = JSON.stringify(response);
+                    }
+                  }
+                }
+              }
+
+              // Use actualResult if we have it, otherwise fall back to resultDisplay
+              const result = actualResult !== undefined ? actualResult : toolResponse.resultDisplay;
+
+              process.stdout.write(
+                jsonlFormatter.formatToolCallResponse(
+                  requestInfo.name,
+                  !toolResponse.error,
+                  result,
+                  toolResponse.error,
+                )
+              );
+            }
 
             if (toolResponse.error) {
               handleToolError(
@@ -138,6 +205,8 @@ export async function runNonInteractive(
             const formatter = new JsonFormatter();
             const stats = uiTelemetryService.getMetrics();
             process.stdout.write(formatter.format(responseText, stats));
+          } else if (jsonlFormatter) {
+            process.stdout.write(jsonlFormatter.formatFinished('completed'));
           } else {
             process.stdout.write('\n'); // Ensure a final newline
           }
@@ -145,6 +214,9 @@ export async function runNonInteractive(
         }
       }
     } catch (error) {
+      if (jsonlFormatter && error instanceof Error) {
+        process.stdout.write(jsonlFormatter.formatError(error));
+      }
       handleError(error, config);
     } finally {
       consolePatcher.cleanup();
