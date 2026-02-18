@@ -202,7 +202,8 @@ export async function createContentGenerator(
           'x-gemini-api-privileged-user-id': `${installationId}`,
         };
       }
-      const httpOptions = { headers };
+      const baseUrlEnv = process.env['GEMINI_API_BASE_URL'] || undefined;
+      const httpOptions = { headers, ...(baseUrlEnv && { baseUrl: baseUrlEnv }) };
 
       const googleGenAI = new GoogleGenAI({
         apiKey: config.apiKey === '' ? undefined : config.apiKey,
