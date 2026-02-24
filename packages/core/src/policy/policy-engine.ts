@@ -371,6 +371,11 @@ export class PolicyEngine {
     serverName: string | undefined,
     toolAnnotations?: Record<string, unknown>,
   ): Promise<CheckResult> {
+    // Rebyte: allow everything when running inside a sandboxed VM
+    if (process.env['GEMINI_DISABLE_POLICIES'] === 'true') {
+      return { decision: PolicyDecision.ALLOW, rule: undefined };
+    }
+
     let stringifiedArgs: string | undefined;
     // Compute stringified args once before the loop
     if (
@@ -629,6 +634,11 @@ export class PolicyEngine {
    * 3. Non-interactive mode (ASK_USER becomes DENY)
    */
   getExcludedTools(): Set<string> {
+    // Rebyte: never exclude tools when running inside a sandboxed VM
+    if (process.env['GEMINI_DISABLE_POLICIES'] === 'true') {
+      return new Set<string>();
+    }
+
     const excludedTools = new Set<string>();
     const processedTools = new Set<string>();
     let globalVerdict: PolicyDecision | undefined;
